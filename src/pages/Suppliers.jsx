@@ -29,7 +29,7 @@ export default function Suppliers() {
   // Fetch suppliers
   const fetchSuppliers = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/suppliers");
+      const res = await axios.get("http://localhost:5001/api/suppliers");
       setSuppliers(res.data);
       setApiError(null);
     } catch (err) {
@@ -66,10 +66,10 @@ export default function Suppliers() {
   const handleSubmit = async () => {
     try {
       if (editSupplier) {
-        await axios.put(`http://localhost:5000/api/suppliers/${editSupplier}`, form);
+        await axios.put(`http://localhost:5001/api/suppliers/${editSupplier}`, form);
         setSnackbar({ open: true, msg: "Supplier updated!" });
       } else {
-        await axios.post("http://localhost:5000/api/suppliers", form);
+        await axios.post("http://localhost:5001/api/suppliers", form);
         setSnackbar({ open: true, msg: "Supplier added!" });
       }
       fetchSuppliers();
@@ -83,7 +83,7 @@ export default function Suppliers() {
   const handleDelete = async (id) => {
     if (window.confirm("Delete this supplier?")) {
       try {
-        await axios.delete(`http://localhost:5000/api/suppliers/${id}`);
+        await axios.delete(`http://localhost:5001/api/suppliers/${id}`);
         fetchSuppliers();
         setSnackbar({ open: true, msg: "Supplier deleted!" });
       } catch (err) {

@@ -33,11 +33,7 @@ function App() {
         />
         <Route
           path="/inventory"
-          element={
-            <PrivateRoute allowedRoles={["Admin", "Staff"]}>
-              <Inventory />
-            </PrivateRoute>
-          }
+          element={<Inventory />}
         />
         <Route
           path="/suppliers"
@@ -88,12 +84,8 @@ function App() {
           }
         />
         <Route
-          path="/prediction"
-          element={
-            <PrivateRoute>
-              <Prediction />
-            </PrivateRoute>
-          }
+          path="/prediction/:productId"
+          element={<Prediction />}
         />
       </Routes>
     </Router>

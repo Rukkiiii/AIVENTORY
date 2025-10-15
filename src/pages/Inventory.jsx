@@ -33,7 +33,10 @@ import {
   Delete as DeleteIcon,
   Insights as InsightsIcon,
   QrCodeScanner as QrCodeScannerIcon,
-  Close as CloseIcon
+  Close as CloseIcon,
+  Visibility as ViewDetailsIcon,
+  Refresh as RefreshIcon,
+  Assessment as AssessmentIcon
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 
@@ -41,6 +44,9 @@ const statusColors = {
   'Good': '#06D6A0',
   'Warning': '#FFD166',
   'At Risk': '#FF6B6B',
+  'Out of Stock': '#FF0000',
+  'Active': '#4CAF50',
+  'Inactive': '#9E9E9E',
 };
 
 const categories = [
@@ -68,27 +74,77 @@ export default function Inventory() {
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMsg, setSnackbarMsg] = useState('');
   const [fetchError, setFetchError] = useState(null);
+  const [totalItems, setTotalItems] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [auditLog, setAuditLog] = useState([]);
   const navigate = useNavigate();
 
-  // Fetch products from backend
+  // Function to determine product status based on stock levels
+  const getProductStatus = (stock, threshold) => {
+    if (stock <= 0) return 'Out of Stock';
+    if (stock <= threshold) return 'At Risk';
+    if (stock <= threshold * 1.5) return 'Warning';
+    return 'Good';
+  };
+
+  // Function to log audit trail
+  const logAuditTrail = (action, productData, beforeData = null) => {
+    const logEntry = {
+      timestamp: new Date().toISOString(),
+      action,
+      product: productData,
+      before: beforeData,
+      user: 'Admin User' // In a real app, this would come from auth context
+    };
+    setAuditLog(prev => [logEntry, ...prev.slice(0, 49)]); // Keep last 50 entries
+    console.log('Audit Log:', logEntry);
+  };
+
+  // Comprehensive function to fetch and sync products with database
+  const fetchAndSyncProducts = async () => {
+    setIsLoading(true);
+    try {
+      console.log('🔄 Fetching products from database...');
+      const res = await axios.get("http://localhost:5001/api/products");
+      
+      const formatted = res.data.map(p => ({
+        id: p.Product_id,
+        name: p.Product_name,
+        sku: p.Product_sku,
+        category: p.Product_category,
+        stock: p.Product_stock,
+        threshold: p.reorder_level,
+        price: p.Product_price,
+        status: getProductStatus(p.Product_stock, p.reorder_level),
+        productStatus: p.Product_status || 'Active',
+        created_at: p.created_at,
+        updated_at: p.updated_at
+      }));
+
+      setInventory(formatted);
+      setTotalItems(formatted.length);
+      setFetchError(null);
+      
+      console.log(`✅ Successfully synced ${formatted.length} products from database`);
+      logAuditTrail('SYNC', { totalProducts: formatted.length });
+      
+    } catch (err) {
+      setFetchError("Error fetching products. Please check your backend connection.");
+      console.error("❌ Error fetching products:", err);
+      logAuditTrail('SYNC_ERROR', { error: err.message });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Initial fetch and periodic sync
   useEffect(() => {
-    axios.get("http://localhost:5000/api/products")
-      .then(res => {
-        const formatted = res.data.map(p => ({
-          id: p.Product_id,
-          name: p.Product_name,
-          sku: p.Product_sku,
-          category: p.Product_category,
-          stock: p.Product_stock,
-          threshold: p.reorder_level,
-          status: p.Product_status || 'Active'
-        }));
-        setInventory(formatted);
-      })
-      .catch(err => {
-        setFetchError("Error fetching products. Please check your backend connection.");
-        console.error("Error fetching products:", err);
-      });
+    fetchAndSyncProducts();
+    
+    // Set up periodic sync every 30 seconds to ensure data consistency
+    const syncInterval = setInterval(fetchAndSyncProducts, 30000);
+    
+    return () => clearInterval(syncInterval);
   }, []);
 
   const filteredInventory = inventory.filter(item =>
@@ -143,8 +199,8 @@ export default function Inventory() {
     try {
       if (editIndex !== null) {
         const id = inventory[editIndex].id;
-        await axios.put(`http://localhost:5000/api/products/${id}`, newItem);
-        const res = await axios.get("http://localhost:5000/api/products");
+        await axios.put(`http://localhost:5001/api/products/${id}`, newItem);
+        const res = await axios.get("http://localhost:5001/api/products");
         setInventory(res.data.map(p => ({
           id: p.Product_id,
           name: p.Product_name,
@@ -156,7 +212,7 @@ export default function Inventory() {
         })));
         setSnackbarMsg("Item updated successfully!");
       } else {
-        const res = await axios.post("http://localhost:5000/api/products", newItem);
+        const res = await axios.post("http://localhost:5001/api/products", newItem);
         const added = {
           id: res.data.Product_id || res.data.id,
           ...newItem
@@ -182,8 +238,8 @@ export default function Inventory() {
     if (window.confirm("Are you sure you want to delete this item?")) {
       const id = inventory[idx].id;
       try {
-        await axios.delete(`http://localhost:5000/api/products/${id}`);
-        const res = await axios.get("http://localhost:5000/api/products");
+        await axios.delete(`http://localhost:5001/api/products/${id}`);
+        const res = await axios.get("http://localhost:5001/api/products");
         setInventory(res.data.map(p => ({
           id: p.Product_id,
           name: p.Product_name,
@@ -275,9 +331,18 @@ export default function Inventory() {
                         </Box>
                       </TableCell>
                       <TableCell>
-                        <IconButton color="primary" onClick={() => handleOpenModal(item, idx)}><EditIcon /></IconButton>
-                        <IconButton color="error" onClick={() => handleDelete(idx)}><DeleteIcon /></IconButton>
-                        <IconButton color="secondary" onClick={() => navigate(`/insights/${item.id}`)}><InsightsIcon /></IconButton>
+                        <Stack direction="row" spacing={1}>
+                          <IconButton 
+                            color="info" 
+                            onClick={() => navigate(`/prediction/${item.sku}`)}
+                            title="View AI Prediction Details"
+                          >
+                            <ViewDetailsIcon />
+                          </IconButton>
+                          <IconButton color="primary" onClick={() => handleOpenModal(item, idx)}><EditIcon /></IconButton>
+                          <IconButton color="error" onClick={() => handleDelete(idx)}><DeleteIcon /></IconButton>
+                          <IconButton color="secondary" onClick={() => navigate(`/analysis`)}><InsightsIcon /></IconButton>
+                        </Stack>
                       </TableCell>
                     </TableRow>
                   ))

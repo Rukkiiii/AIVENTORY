@@ -1,59 +1,136 @@
-# ml_service.py
+# ML Service for Inventory Management
 import pandas as pd
 import numpy as np
-from statsmodels.tsa.arima.model import ARIMA
-from statsmodels.tsa.stattools import adfuller
-from datetime import timedelta
-import warnings
-warnings.filterwarnings("ignore")
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+import joblib
+import os
 
-# ---------- Data Prep ----------
-def prepare_timeseries(df, product_id, date_col="date", units_col="units_sold", freq="D"):
-    prod = df[df["product_id"] == product_id].copy()
-    prod = prod[[date_col, units_col]].set_index(date_col).sort_index()
+class MLInventoryService:
+    def __init__(self):
+        self.model = None
+        self.scaler = StandardScaler()
+        self.is_trained = False
+        
+    def load_data(self, csv_path):
+        """Load inventory data from CSV"""
+        try:
+            self.data = pd.read_csv(csv_path)
+            print(f"Data loaded: {len(self.data)} records")
+            return True
+        except Exception as e:
+            print(f"Error loading data: {e}")
+            return False
+    
+    def prepare_features(self):
+        """Prepare features for ML model"""
+        if self.data is None:
+            return False
+            
+        # Create features
+        self.data['month'] = pd.to_datetime(self.data['Date']).dt.month
+        self.data['day_of_week'] = pd.to_datetime(self.data['Date']).dt.dayofweek
+        self.data['is_weekend'] = (self.data['day_of_week'] >= 5).astype(int)
+        
+        # Select features
+        feature_columns = ['Price', 'Discount', 'Holiday/Promotion', 'Competitor Pricing', 
+                          'month', 'day_of_week', 'is_weekend']
+        
+        self.X = self.data[feature_columns]
+        self.y = self.data['Units Sold']
+        
+        return True
+    
+    def train_model(self):
+        """Train the ML model"""
+        try:
+            # Prepare features
+            if not self.prepare_features():
+                return False
+            
+            # Split data
+            X_train, X_test, y_train, y_test = train_test_split(
+                self.X, self.y, test_size=0.2, random_state=42
+            )
+            
+            # Scale features
+            X_train_scaled = self.scaler.fit_transform(X_train)
+            X_test_scaled = self.scaler.transform(X_test)
+            
+            # Train model
+            self.model = RandomForestRegressor(n_estimators=100, random_state=42)
+            self.model.fit(X_train_scaled, y_train)
+            
+            # Evaluate
+            train_score = self.model.score(X_train_scaled, y_train)
+            test_score = self.model.score(X_test_scaled, y_test)
+            
+            print(f"Model trained successfully!")
+            print(f"Training score: {train_score:.3f}")
+            print(f"Test score: {test_score:.3f}")
+            
+            self.is_trained = True
+            return True
+            
+        except Exception as e:
+            print(f"Error training model: {e}")
+            return False
+    
+    def predict_demand(self, features):
+        """Predict demand for given features"""
+        if not self.is_trained:
+            print("Model not trained yet!")
+            return None
+            
+        try:
+            # Scale features
+            features_scaled = self.scaler.transform([features])
+            
+            # Predict
+            prediction = self.model.predict(features_scaled)[0]
+            return max(0, prediction)  # Ensure non-negative
+            
+        except Exception as e:
+            print(f"Error making prediction: {e}")
+            return None
+    
+    def save_model(self, filepath):
+        """Save trained model"""
+        if self.is_trained:
+            joblib.dump({
+                'model': self.model,
+                'scaler': self.scaler
+            }, filepath)
+            print(f"Model saved to {filepath}")
+        else:
+            print("No trained model to save")
+    
+    def load_model(self, filepath):
+        """Load trained model"""
+        try:
+            model_data = joblib.load(filepath)
+            self.model = model_data['model']
+            self.scaler = model_data['scaler']
+            self.is_trained = True
+            print(f"Model loaded from {filepath}")
+            return True
+        except Exception as e:
+            print(f"Error loading model: {e}")
+            return False
 
-    # Reindex to daily intervals
-    full_idx = pd.date_range(prod.index.min(), prod.index.max(), freq=freq)
-    prod = prod.reindex(full_idx)
-
-    # Fill missing values (assume 0 sales if missing)
-    prod[units_col] = prod[units_col].fillna(0)
-    prod.index.name = "date"
-    prod = prod.rename(columns={units_col: "y"})
-    return prod
-
-def check_stationarity(ts):
-    adf = adfuller(ts.dropna())
-    return adf[1] < 0.05  # True if stationary
-
-# ---------- ARIMA ----------
-def train_arima(ts, order=(1,1,1)):
-    model = ARIMA(ts, order=order)
-    return model.fit()
-
-def forecast_arima(fitted, steps=14):
-    return fitted.get_forecast(steps=steps).predicted_mean
-
-# ---------- Full Pipeline ----------
-def predict_sales(df, product_id, forecast_days=14):
-    ts = prepare_timeseries(df, product_id)
-    stationary = check_stationarity(ts["y"])
-    order = (1,0,1) if stationary else (1,1,1)
-
-    train = ts["y"].iloc[:-forecast_days]
-    test = ts["y"].iloc[-forecast_days:]
-
-    fitted = train_arima(train, order)
-    forecast = forecast_arima(fitted, steps=forecast_days)
-
-    # Evaluation
-    mse = ((forecast - test) ** 2).mean()
-    mae = (forecast - test).abs().mean()
-    mape = ((forecast - test).abs() / (test.replace(0, np.nan))).mean() * 100
-
-    return {
-        "product_id": product_id,
-        "order": order,
-        "metrics": {"mse": mse, "mae": mae, "mape": mape},
-        "forecast": forecast.tolist()
-    }
+# Example usage
+if __name__ == "__main__":
+    ml_service = MLInventoryService()
+    
+    # Load data
+    if ml_service.load_data('retail_store_inventory_10k.csv'):
+        # Train model
+        if ml_service.train_model():
+            # Save model
+            ml_service.save_model('inventory_model.pkl')
+            
+            # Example prediction
+            features = [50.0, 10.0, 1.0, 45.0, 6, 2, 0]  # Price, Discount, Holiday, Competitor, Month, Day, Weekend
+            prediction = ml_service.predict_demand(features)
+            print(f"Predicted demand: {prediction}")

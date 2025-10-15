@@ -42,7 +42,7 @@ const Login = () => {
     }
 
     try {
-      const res = await axios.post("http://localhost:5000/api/login", {
+      const res = await axios.post("http://localhost:5001/api/login", {
         email: loginEmail,
         password: loginPassword,
         role
@@ -71,7 +71,7 @@ const Login = () => {
     }
 
     try {
-      const res = await axios.post("http://localhost:5000/api/register", {
+      const res = await axios.post("http://localhost:5001/api/register", {
         fullName,
         email: regEmail,
         password: regPassword,

@@ -58,9 +58,11 @@ CREATE TABLE supplier (
 CREATE TABLE product (
     Product_id INT AUTO_INCREMENT PRIMARY KEY,
     Product_name VARCHAR(100) NOT NULL,
+    Product_sku VARCHAR(50) NOT NULL,
     Product_description TEXT,
     Product_price DECIMAL(10,2) NOT NULL,
     Product_stock INT DEFAULT 0,
+    Product_status VARCHAR(20) DEFAULT 'Active',
     Product_category VARCHAR(50),
     reorder_level INT DEFAULT 10,
     supplier_id INT,
@@ -123,11 +125,11 @@ INSERT INTO supplier (supplier_name, supplier_contactnum, supplier_email, suppli
 
 #### Sample Products
 ```sql
-INSERT INTO product (Product_name, Product_description, Product_price, Product_stock, Product_category, reorder_level, supplier_id) VALUES
-('Laptop Computer', 'High-performance business laptop', 899.99, 25, 'Electronics', 5, 1),
-('Office Chair', 'Ergonomic office chair with lumbar support', 199.99, 15, 'Furniture', 3, 2),
-('Wireless Mouse', 'Bluetooth wireless mouse', 29.99, 50, 'Electronics', 10, 3),
-('Desk Lamp', 'LED desk lamp with adjustable brightness', 49.99, 20, 'Furniture', 5, 2);
+INSERT INTO product (Product_name, Product_sku, Product_description, Product_price, Product_stock, Product_status, Product_category, reorder_level, supplier_id) VALUES
+('Laptop Computer', 'SKU-LAPTOP-001', 'High-performance business laptop', 899.99, 25, 'Active', 'Electronics', 5, 1),
+('Office Chair', 'SKU-CHAIR-001', 'Ergonomic office chair with lumbar support', 199.99, 15, 'Active', 'Furniture', 3, 2),
+('Wireless Mouse', 'SKU-MOUSE-001', 'Bluetooth wireless mouse', 29.99, 50, 'Active', 'Electronics', 10, 3),
+('Desk Lamp', 'SKU-LAMP-001', 'LED desk lamp with adjustable brightness', 49.99, 20, 'Active', 'Furniture', 5, 2);
 ```
 
 ### 4. Environment Configuration
@@ -178,5 +180,5 @@ UPDATE staff SET staff_password = 'staff123' WHERE staff_username = 'staff';
 7. Install frontend dependencies: `npm install`
 8. Start the frontend: `npm run dev`
 
-The application should now be accessible at `http://localhost:5173` (frontend) and the API at `http://localhost:5000` (backend).
+The application should now be accessible at `http://localhost:5173` (frontend) and the API at `http://localhost:5001` (backend).
 

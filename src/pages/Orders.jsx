@@ -19,12 +19,12 @@ export default function Orders() {
   const [snackbar, setSnackbar] = useState({ open: false, msg: "" });
 
   const fetchOrders = async () => {
-    const res = await axios.get("http://localhost:5000/api/orders");
+    const res = await axios.get("http://localhost:5001/api/orders");
     setOrders(res.data);
   };
 
   const fetchSuppliers = async () => {
-    const res = await axios.get("http://localhost:5000/api/suppliers");
+    const res = await axios.get("http://localhost:5001/api/suppliers");
     setSuppliers(res.data);
   };
 
@@ -48,10 +48,10 @@ export default function Orders() {
   const handleSubmit = async () => {
     try {
       if (editOrder) {
-        await axios.put(`http://localhost:5000/api/orders/${editOrder}`, form);
+        await axios.put(`http://localhost:5001/api/orders/${editOrder}`, form);
         setSnackbar({ open: true, msg: "Order updated!" });
       } else {
-        await axios.post("http://localhost:5000/api/orders", form);
+        await axios.post("http://localhost:5001/api/orders", form);
         setSnackbar({ open: true, msg: "Order added!" });
       }
       fetchOrders();
@@ -63,7 +63,7 @@ export default function Orders() {
 
   const handleDelete = async (id) => {
     if (window.confirm("Delete this order?")) {
-      await axios.delete(`http://localhost:5000/api/orders/${id}`);
+      await axios.delete(`http://localhost:5001/api/orders/${id}`);
       fetchOrders();
       setSnackbar({ open: true, msg: "Order deleted!" });
     }

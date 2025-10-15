@@ -28,7 +28,7 @@ const navLinks = [
   { to: '/inventory', icon: <InventoryIcon />, text: 'Inventory' },
   { to: '/suppliers', icon: <PeopleIcon />, text: 'Suppliers' },
   { to: '/scan', icon: <QrCodeScannerIcon />, text: 'Barcode Scan' },
-  { to: '/reports', icon: <AssessmentIcon />, text: 'Reports' },
+  { to: '/reports', icon: <AssessmentIcon />, text: 'Report Analytics' },
   { to: '/settings', icon: <SettingsIcon />, text: 'Settings' },
 ];
 
